@@ -1,51 +1,115 @@
 ﻿<?php
+/**
+ * Captive Portal Main Controller
+ * Sistema modular de portal cautivo con flujos de login y registro
+ * 
+ * @version 1.0.0
+ * @build 2025091801
+ */
 
-define("APP_BUILD", "OZY's CAPTIVE PORTAL FOR RADIUS/MySQL authentication v0.49 2018093001");
-/*********************************************************************/
-/* Workflow:                                                         */
-/*                                                                   */
-/* WelcomePage() --submit--> Create / Update RADIUS user --> Login() */
-/*********************************************************************/
+// Agregar headers de seguridad
+header("Expires: 0");
+header("Cache-Control: no-cache, no-store, must-revalidate");
+header("Pragma: no-cache");
+header("Connection: close");
+header("X-Frame-Options: DENY");
+header("X-Content-Type-Options: nosniff");
+header("X-XSS-Protection: 1; mode=block");
 
-// global is used because pfSense php interpreter doesn't take variable definitions in functions
+define("APP_BUILD", "Captive Portal Modular v1.0.0 2025091801");
+
+// Autoloader para módulos
+function loadModule($modulePath) {
+    $fullPath = __DIR__ . '/modules/' . $modulePath;
+    if (file_exists($fullPath)) {
+        require_once $fullPath;
+        return true;
+    }
+    error_log("Module not found: " . $fullPath);
+    return false;
+}
+
+// Cargar configuración
+require_once "captiveportal-config.php";
+
+// Cargar módulos principales
+loadModule('auth/captiveportal-auth-handler.php');
+loadModule('ui/captiveportal-welcome-page.php');
+loadModule('ui/captiveportal-login-form.php');
+loadModule('ui/captiveportal-register-form.php');
+
+// Variables globales (compatibilidad con pfSense)
 global $brand, $hotelName, $hotelSite, $identificator;
 global $today, $build, $userName, $password;
 global $confirmationCode;
 global $language, $validLanguages;
-
 global $emailAddress, $roomNumber, $familyName, $surName, $code;
 global $zone, $redirurl;
-
 global $askForRoomNumber, $askForEmailAddress, $askForFamilyName, $askForSurName, $askForNewsletter, $askForTermsOfUse;
-
 global $UPDATE;
 
-// Config file
-include "captiveportal-config.php";
+// Función mejorada para obtener MAC address
+function getMacAddress($ipAddress) {
+    $macAddress = null;
+    
+    // Usar función nativa de pfSense si está disponible
+    if (function_exists('pfSense_ip_to_mac')) {
+        $tmpres = pfSense_ip_to_mac($ipAddress);
+        if (is_array($tmpres) && isset($tmpres['macaddr'])) {
+            return strtolower($tmpres['macaddr']);
+        }
+    }
+    
+    // Fallback para FreeBSD/pfSense
+    $arp = shell_exec("arp " . escapeshellarg($ipAddress));
+    if ($arp) {
+        $lines = explode(" ", $arp);
+        if (!empty($lines[3]) && preg_match('/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/', $lines[3])) {
+            return strtolower($lines[3]);
+        }
+    }
+    
+    return "fa:ke:ma:c:ad:dr"; // Fallback
+}
 
 // Get IP and mac address
 $ipAddress=$_SERVER['REMOTE_ADDR'];
-#run the external command, break output into lines
-$arp=`arp $ipAddress`;
-$lines = explode(" ", $arp);
-$badCheck = false;
 
-if (!empty($lines[3]))
-	$macAddress = $lines[3]; // Works on FreeBSD
-else
-	$macAddress = "fa:ke:ma:c:ad:dr"; // Fake MAC on dev station which is probably not FreeBSD
+// Validar IP address
+if (!filter_var($ipAddress, FILTER_VALIDATE_IP)) {
+    error_log("Invalid IP address: " . $ipAddress);
+    WelcomePage("Error de dirección IP");
+    die();
+}
+
+// Usar función mejorada para MAC
+$macAddress = getMacAddress($ipAddress);
+$badCheck = false;
 
 // Clean input function
 function cleanInput($input) {
-	$search = array(
-	'@<script[^>]*?>.*?</script>@si',   /* strip out javascript */
-	'@<[\/\!]*?[^<>]*?>@si',            /* strip out HTML tags */
-	'@<style[^>]*?>.*?</style>@siU',    /* strip style tags properly */
-	'@<![\s\S]*?--[ \t\n\r]*>@'         /* strip multi-line comments */
-	);
-
-	$output = preg_replace($search, '', $input);
-	return $output;
+    if ($input === null || $input === '') {
+        return '';
+    }
+    
+    // Sanitización mejorada
+    $input = trim($input);
+    $input = stripslashes($input);
+    
+    $search = array(
+        '@<script[^>]*?>.*?</script>@si',   // strip out javascript
+        '@<[\/\!]*?[^<>]*?>@si',            // strip out HTML tags
+        '@<style[^>]*?>.*?</style>@siU',    // strip style tags properly
+        '@<![\s\S]*?--[ \t\n\r]*>@',        // strip multi-line comments
+        '@<\?php.*?\?>@si',                 // Protección contra PHP injection
+        '@javascript:@i',                   // Protección contra javascript:
+        '@vbscript:@i',                     // Protección contra vbscript:
+        '@onload=@i',                       // Protección contra eventos
+        '@onerror=@i'                       // Protección contra eventos
+    );
+    
+    $output = preg_replace($search, '', $input);
+    return htmlspecialchars($output, ENT_QUOTES, 'UTF-8');
 }
 
 function slog($string) {
@@ -63,121 +127,339 @@ function generateRandomString($length = 10) {
     return $randomString;
 }
 
-function dbError($db, $errMessage) {
-	trigger_error($errMessage . utf8_encode($db->error));
-
-	if (DEBUG == true)
-		WelcomePage($errMessage . utf8_encode($db->error));
-	else
-		WelcomePage($errMessage);
-	$db->close();
-	die();
+// Función de validación de email mejorada
+function validateEmail($email) {
+    if (empty($email)) return false;
+    
+    // Validación más estricta
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    
+    // Verificar formato básico
+    if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
+        return false;
+    }
+    
+    return true;
 }
 
-if(isset($_GET['language']))
-	$language = cleanInput($_GET["language"]);
-if (!in_array($language, $validLanguages))
-	$language="en";
-
-// pfSense 2.3 fix, see https://forum.pfsense.org/index.php?topic=105567.0
-if(isset($_GET['zone']))
-	$zone = cleanInput($_GET["zone"]);
-
-if(isset($_GET['redirurl']))
-	$redirurl = cleanInput($_GET["redirurl"]);
-
-if (strlen($confirmationCode) > 0)
-{
-	if (isset($_POST["code"]))
-	{
-		$code = cleanInput($_POST["code"]);
-		if ($confirmationCode != $code)
-		{
-			$checkMessage = t('incorrectConfirmationCode_string');
-			$badCheck = true;
-		}
-	}
-	else
-	{
-		$checkMessage = t('incorrectConfirmationcode_string');
-		$badCheck = true;
-	}
-}
-if (isset($_POST["familyName"]))
-	$familyName = cleanInput($_POST["familyName"]);
-else
-	$familyName = false;
-if ((strlen($familyName) < 2) && ($askForFamilyName == true))
-{
-	$checkMessage = t('incorrectInput_string');
-	$badCheck = true;
-}
-if (isset($_POST["surName"]))
-	$surName = cleanInput($_POST["surName"]);
-else
-	$surName = false;
-if ((strlen($surName) < 2) && ($askForSurName == true))
-{
-	$checkMessage = t('incorrectInput_string');
-	$badCheck = true;
-}
-if (isset($_POST["roomNumber"]))
-	$roomNumber = cleanInput($_POST["roomNumber"]);
-else
-	$roomNumber = false;
-if ((strlen($roomNumber) < 1) && ($askForRoomNumber == true))
-{
-	$checkMessage = t('incorrectInput_string');
-	$badCheck = true;
-}
-if (isset($_POST["emailAddress"]))
-	$emailAddress = cleanInput($_POST["emailAddress"]);
-else
-	$emailAddress = false;
-if ((!filter_var($emailAddress, FILTER_VALIDATE_EMAIL)) && ($askForEmailAddress == true))
-{
-	$checkMessage = t('incorrectInput_string');
-	$badCheck = true;
+// Función de validación de URL mejorada
+function validateRedirUrl($url) {
+    if (empty($url)) return '';
+    
+    // Validar que sea una URL válida
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
+        return '';
+    }
+    
+    // Verificar que no contenga scripts maliciosos
+    $url = cleanInput($url);
+    
+    return $url;
 }
 
-if(((isset($_POST["termsOfUse"])) || ($askForTermsOfUse == false)) && isset($_POST["connect"]))
-{
-	$regDate = date("Y-m-d H:i:s");
-	if (isset($_POST["newsletter"]))
-		$newsletter = 1;
-	else
-		$newsletter = 0;
+/**
+ * Captive Portal Router Class
+ * Maneja el routing y la lógica principal del portal cautivo
+ */
+class CaptivePortalRouter {
+    private $authHandler;
+    private $ipAddress;
+    private $macAddress;
+    private $language;
+    private $zone;
+    private $redirurl;
+    
+    public function __construct() {
+        $this->initializeEnvironment();
+        $this->authHandler = new CaptivePortalAuthHandler();
+    }
+    
+    /**
+     * Inicializar variables de entorno y seguridad
+     */
+    private function initializeEnvironment() {
+        // Obtener IP y validar
+        $this->ipAddress = $_SERVER['REMOTE_ADDR'] ?? '';
+        if (!filter_var($this->ipAddress, FILTER_VALIDATE_IP)) {
+            error_log("Invalid IP address: " . $this->ipAddress);
+            $this->renderError("Error de dirección IP");
+            die();
+        }
+        
+        // Obtener MAC address
+        $this->macAddress = $this->getMacAddress($this->ipAddress);
+        
+        // Procesar parámetros GET de forma segura
+        $this->language = $this->cleanInput($_GET['language'] ?? 'en');
+        if (!in_array($this->language, $GLOBALS['validLanguages'])) {
+            $this->language = 'en';
+        }
+        
+        $this->zone = $this->cleanInput($_GET['zone'] ?? '');
+        if (!preg_match('/^[a-zA-Z0-9_-]*$/', $this->zone)) {
+            $this->zone = '';
+        }
+        
+        $this->redirurl = $this->validateRedirUrl($_GET['redirurl'] ?? '');
+    }
+    
+    /**
+     * Punto de entrada principal - routing
+     */
+    public function handleRequest() {
+        global $language, $zone, $redirurl;
+        
+        // Establecer variables globales para compatibilidad
+        $language = $this->language;
+        $zone = $this->zone;
+        $redirurl = $this->redirurl;
+        
+        // Determinar acción basada en parámetros
+        $action = $_GET['action'] ?? $_POST['action'] ?? 'welcome';
+        
+        switch ($action) {
+            case 'login':
+                $this->handleLogin();
+                break;
+                
+            case 'register':
+                $this->handleRegister();
+                break;
+                
+            case 'process_login':
+                $this->processLogin();
+                break;
+                
+            case 'process_register':
+                $this->processRegister();
+                break;
+                
+            case 'welcome':
+            default:
+                $this->showWelcome();
+                break;
+        }
+    }
+    
+    /**
+     * Mostrar página de bienvenida con opciones
+     */
+    private function showWelcome() {
+        $welcomePage = new CaptivePortalWelcomePage();
+        echo $welcomePage->render();
+    }
+    
+    /**
+     * Mostrar formulario de login
+     */
+    private function handleLogin() {
+        $loginForm = new CaptivePortalLoginForm();
+        echo $loginForm->render();
+    }
+    
+    /**
+     * Mostrar formulario de registro
+     */
+    private function handleRegister() {
+        $registerForm = new CaptivePortalRegisterForm();
+        echo $registerForm->render();
+    }
+    
+    /**
+     * Procesar intento de login
+     */
+    private function processLogin() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->showWelcome();
+            return;
+        }
+        
+        $username = $this->cleanInput($_POST['username'] ?? '');
+        $password = $this->cleanInput($_POST['password'] ?? '');
+        
+        if (empty($username) || empty($password)) {
+            $loginForm = new CaptivePortalLoginForm();
+            echo $loginForm->render('Por favor complete todos los campos');
+            return;
+        }
+        
+        $result = $this->authHandler->authenticateUser($username, $password, $this->macAddress);
+        
+        if ($result['success']) {
+            $this->redirectToInternet();
+        } else {
+            $loginForm = new CaptivePortalLoginForm();
+            echo $loginForm->render($result['error'] ?? 'Error de autenticación');
+        }
+    }
+    
+    /**
+     * Procesar registro de nuevo usuario
+     */
+    private function processRegister() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $this->showWelcome();
+            return;
+        }
+        
+        // Validar términos de uso si están habilitados
+        if ($GLOBALS['askForTermsOfUse'] && !isset($_POST['termsOfUse'])) {
+            $registerForm = new CaptivePortalRegisterForm();
+            echo $registerForm->render('Debe aceptar los términos de uso');
+            return;
+        }
+        
+        $userData = $this->extractUserData($_POST);
+        $validationResult = $this->validateUserData($userData);
+        
+        if (!$validationResult['valid']) {
+            $registerForm = new CaptivePortalRegisterForm();
+            echo $registerForm->render($validationResult['error']);
+            return;
+        }
+        
+        $result = $this->authHandler->registerUser($userData, $this->macAddress);
+        
+        if ($result['success']) {
+            // Auto-login después del registro exitoso
+            $loginResult = $this->authHandler->authenticateUser(
+                $result['username'], 
+                $result['password'], 
+                $this->macAddress
+            );
+            
+            if ($loginResult['success']) {
+                $this->redirectToInternet();
+            } else {
+                $loginForm = new CaptivePortalLoginForm();
+                echo $loginForm->render('Registro exitoso. Por favor inicie sesión.');
+            }
+        } else {
+            $registerForm = new CaptivePortalRegisterForm();
+            echo $registerForm->render($result['error'] ?? 'Error en el registro');
+        }
+    }
+    
+    /**
+     * Extraer datos del usuario del POST
+     */
+    private function extractUserData($postData) {
+        return [
+            'familyName' => $this->cleanInput($postData['familyName'] ?? ''),
+            'surName' => $this->cleanInput($postData['surName'] ?? ''),
+            'roomNumber' => $this->cleanInput($postData['roomNumber'] ?? ''),
+            'emailAddress' => $this->cleanInput($postData['emailAddress'] ?? ''),
+            'code' => $this->cleanInput($postData['code'] ?? ''),
+            'newsletter' => isset($postData['newsletter']) ? 1 : 0
+        ];
+    }
+    
+    /**
+     * Validar datos del usuario
+     */
+    private function validateUserData($userData) {
+        global $askForFamilyName, $askForSurName, $askForRoomNumber, $askForEmailAddress, $confirmationCode;
+        
+        // Validar nombre
+        if ($askForFamilyName && strlen($userData['familyName']) < 2) {
+            return ['valid' => false, 'error' => 'El nombre debe tener al menos 2 caracteres'];
+        }
+        
+        // Validar apellido
+        if ($askForSurName && strlen($userData['surName']) < 2) {
+            return ['valid' => false, 'error' => 'El apellido debe tener al menos 2 caracteres'];
+        }
+        
+        // Validar número de habitación
+        if ($askForRoomNumber && strlen($userData['roomNumber']) < 1) {
+            return ['valid' => false, 'error' => 'Por favor ingrese el número de habitación'];
+        }
+        
+        // Validar email
+        if ($askForEmailAddress && !$this->validateEmail($userData['emailAddress'])) {
+            return ['valid' => false, 'error' => 'Por favor ingrese un email válido'];
+        }
+        
+        // Validar código de confirmación
+        if (!empty($confirmationCode) && $userData['code'] !== $confirmationCode) {
+            return ['valid' => false, 'error' => 'Código de confirmación incorrecto'];
+        }
+        
+        return ['valid' => true];
+    }
+    
+    /**
+     * Redireccionar a internet después de autenticación exitosa
+     */
+    private function redirectToInternet() {
+        $url = !empty($this->redirurl) ? $this->redirurl : 'https://www.google.com';
+        
+        // Para pfSense, usar el método específico de redirección
+        if (function_exists('pfSensePortal_redirect')) {
+            pfSensePortal_redirect($url);
+        } else {
+            header("Location: " . $url);
+        }
+        exit();
+    }
+    
+    /**
+     * Función para obtener MAC address (mejorada)
+     */
+    private function getMacAddress($ipAddress) {
+        // Usar función nativa de pfSense si está disponible
+        if (function_exists('pfSense_ip_to_mac')) {
+            $tmpres = pfSense_ip_to_mac($ipAddress);
+            if (is_array($tmpres) && isset($tmpres['macaddr'])) {
+                return strtolower($tmpres['macaddr']);
+            }
+        }
+        
+        // Fallback para FreeBSD/pfSense
+        $arp = shell_exec("arp " . escapeshellarg($ipAddress));
+        if ($arp) {
+            $lines = explode(" ", $arp);
+            if (!empty($lines[3]) && preg_match('/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/', $lines[3])) {
+                return strtolower($lines[3]);
+            }
+        }
+        
+        return "fa:ke:ma:c:ad:dr"; // Fallback
+    }
+    
+    /**
+     * Limpiar input (compatible con función global)
+     */
+    private function cleanInput($input) {
+        return cleanInput($input);
+    }
+    
+    /**
+     * Validar email (compatible con función global)
+     */
+    private function validateEmail($email) {
+        return validateEmail($email);
+    }
+    
+    /**
+     * Validar URL de redirección (compatible con función global)
+     */
+    private function validateRedirUrl($url) {
+        return validateRedirUrl($url);
+    }
+    
+    /**
+     * Renderizar página de error
+     */
+    private function renderError($message) {
+        $welcomePage = new CaptivePortalWelcomePage();
+        echo $welcomePage->render($message);
+    }
+}
 
-	if ($badCheck == true)
-	{
-		WelcomePage($checkMessage);
-		die();
-	}
-
-	$db = new mysqli(DBHOST, DBUSER, DBPASS, DBNAME);
-	if (mysqli_connect_errno())
-	{
-		if (DEBUG == true)
-			$error_message = t('databaseConnectErrorMessage_string') . utf8_encode(mysqli_connect_errno());
-		else
-			$error_message = t('databaseConnectErrorMessage_string');
-		WelcomePage($error_message);
-	}
-	else
-	{
-		if ($macAddress!=NULL)
-		{
-			$columnNames = "";
-			$valueNames = "";
-			$updateQuery = "";
-			$create = false;
-
-			// Don't want to write long prepared statements, have php write them for me
-
-			$parameters = array();
-			$parameters['familyName'] = $familyName;
-			$parameters['surName'] = $surName;
-			$parameters['roomNumber'] = $roomNumber;
+// Funciones globales heredadas (para compatibilidad)
 			$parameters['emailAddress'] = $emailAddress;
 			$parameters['macAddress'] = $macAddress;
 			$parameters['ipAddress'] = $ipAddress;
@@ -232,20 +514,39 @@ if(((isset($_POST["termsOfUse"])) || ($askForTermsOfUse == false)) && isset($_PO
 				}
 			}
 
-			// User name and password for RADIUS
-			$userName = $emailAddress.$roomNumber;
-			$password = $familyName.$surName;
-
-			if ($userName == "")
-				$userName = $familyName.$surName.$emailAddress.$roomNumber;
-			if ($password == "")
-				$password = $emailAddress.$roomNumber.$familyName.$surName;
-
-			// WARNING: if no user info is entered, userName and password will be random generated
-			if ($userName == "")
-				$userName = generateRandomString();
-			if ($password == "")
-				$password = generateRandomString();
+			// Mejorar generación de credenciales RADIUS
+			$userName = '';
+			$password = '';
+			
+			// Construir username de forma más segura
+			if (!empty($emailAddress) && !empty($roomNumber)) {
+				$userName = $emailAddress . $roomNumber;
+			} elseif (!empty($familyName) && !empty($surName)) {
+				$userName = $familyName . $surName . $emailAddress . $roomNumber;
+			}
+			
+			// Construir password de forma más segura
+			if (!empty($familyName) && !empty($surName)) {
+				$password = $familyName . $surName;
+			} elseif (!empty($emailAddress) && !empty($roomNumber)) {
+				$password = $emailAddress . $roomNumber . $familyName . $surName;
+			}
+			
+			// Asegurar que las credenciales no estén vacías
+			if (empty($userName)) {
+				$userName = generateRandomString(12);
+			}
+			if (empty($password)) {
+				$password = generateRandomString(16);
+			}
+			
+			// Validar longitud mínima
+			if (strlen($userName) < 3) {
+				$userName .= generateRandomString(8);
+			}
+			if (strlen($password) < 6) {
+				$password .= generateRandomString(10);
+			}
 
 			if (!$statement = $db->prepare("SELECT username FROM radcheck WHERE username = ?"))
 				dbError($db, t('databaseRegisterErrorMessage_string')." (2) :");
@@ -311,8 +612,12 @@ if(((isset($_POST["termsOfUse"])) || ($askForTermsOfUse == false)) && isset($_PO
 			$db->close();
 			Login();
 		}
-		else
+		else {
+			// Log del error de MAC address
+			error_log("Invalid MAC address for IP: " . $ipAddress);
 			WelcomePage(t('macAdressErrorMessage_string'));
+			die();
+		}
 	}
 }
 else
@@ -322,21 +627,35 @@ function Login()
 {
 	global $userName;
 	global $password;
+	
+	// Escapar variables para prevenir XSS
+	$safeUserName = htmlspecialchars($userName, ENT_QUOTES, 'UTF-8');
+	$safePassword = htmlspecialchars($password, ENT_QUOTES, 'UTF-8');
 ?>
 <!DOCTYPE html>
 <html>
+	<head>
+		<meta charset="UTF-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta http-equiv="X-Content-Type-Options" content="nosniff">
+		<meta http-equiv="X-Frame-Options" content="DENY">
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline';">
+	</head>
 	<!-- Do not modify anything in this form as pfSense needs it exactly that way -->
 	<body>
 		<?php print t('noScript_string'); ?>
 		<form name="loginForm" method="post" action="$PORTAL_ACTION$">
-			<input name="auth_user" type="hidden" value="<?php echo $userName; ?>">
-			<input name="auth_pass" type="hidden" value="<?php echo $password; ?>">
+			<input name="auth_user" type="hidden" value="<?php echo $safeUserName; ?>">
+			<input name="auth_pass" type="hidden" value="<?php echo $safePassword; ?>">
 			<input name="zone" type="hidden" value="$PORTAL_ZONE$">
 			<input name="redirurl" type="hidden" value="$PORTAL_REDIRURL$">
 			<input id="submitbtn" name="accept" type="submit" value="Continue">
 		</form>
 		<script type="text/javascript">
-			document.getElementById("submitbtn").click();
+			// Agregar pequeño delay para mejor compatibilidad
+			setTimeout(function() {
+				document.getElementById("submitbtn").click();
+			}, 100);
 		</script>
 	</body>
 </html>
@@ -794,5 +1113,144 @@ input[type="checkbox"]:checked + label span {
 	</body>
 </html>
 <?php
+}
+
+// Funciones globales heredadas (para compatibilidad)
+
+// Función mejorada para obtener MAC address (mantenida para compatibilidad)
+function getMacAddress($ipAddress) {
+    $macAddress = null;
+    
+    // Usar función nativa de pfSense si está disponible
+    if (function_exists('pfSense_ip_to_mac')) {
+        $tmpres = pfSense_ip_to_mac($ipAddress);
+        if (is_array($tmpres) && isset($tmpres['macaddr'])) {
+            return strtolower($tmpres['macaddr']);
+        }
+    }
+    
+    // Fallback para FreeBSD/pfSense
+    $arp = shell_exec("arp " . escapeshellarg($ipAddress));
+    if ($arp) {
+        $lines = explode(" ", $arp);
+        if (!empty($lines[3]) && preg_match('/^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/', $lines[3])) {
+            return strtolower($lines[3]);
+        }
+    }
+    
+    return "fa:ke:ma:c:ad:dr"; // Fallback
+}
+
+// Función de limpieza de input
+function cleanInput($input) {
+    if ($input === null || $input === '') {
+        return '';
+    }
+    
+    // Sanitización mejorada
+    $input = trim($input);
+    $input = stripslashes($input);
+    
+    $search = array(
+        '@<script[^>]*?>.*?</script>@si',   // strip out javascript
+        '@<[\/\!]*?[^<>]*?>@si',            // strip out HTML tags
+        '@<style[^>]*?>.*?</style>@siU',    // strip style tags properly
+        '@<![\s\S]*?--[ \t\n\r]*>@',        // strip multi-line comments
+        '@<\?php.*?\?>@si',                 // Protección contra PHP injection
+        '@javascript:@i',                   // Protección contra javascript:
+        '@vbscript:@i',                     // Protección contra vbscript:
+        '@onload=@i',                       // Protección contra eventos
+        '@onerror=@i'                       // Protección contra eventos
+    );
+    
+    $output = preg_replace($search, '', $input);
+    return htmlspecialchars($output, ENT_QUOTES, 'UTF-8');
+}
+
+// Función de validación de email mejorada
+function validateEmail($email) {
+    if (empty($email)) return false;
+    
+    // Validación más estricta
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+    
+    // Verificar formato básico
+    if (!preg_match('/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/', $email)) {
+        return false;
+    }
+    
+    return true;
+}
+
+// Función de validación de URL mejorada
+function validateRedirUrl($url) {
+    if (empty($url)) return '';
+    
+    // Validar que sea una URL válida
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
+        return '';
+    }
+    
+    // Verificar que no contenga scripts maliciosos
+    $url = cleanInput($url);
+    
+    return $url;
+}
+
+// Función de generación de strings aleatorios
+function generateRandomString($length = 10) {
+    $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    $charactersLength = strlen($characters);
+    $randomString = '';
+    for ($i = 0; $i < $length; $i++) {
+        $randomString .= $characters[rand(0, $charactersLength - 1)];
+    }
+    return $randomString;
+}
+
+// Función de debug/log (mantenida para compatibilidad)
+function slog($string) {
+    print "<p style=color:red>Value: $string</p>";
+}
+
+// Función de manejo de errores de BD (mantenida para compatibilidad)
+function dbError($db, $errMessage) {
+    // Log del error real para administradores
+    error_log("Database Error: " . $errMessage . " - " . $db->error);
+    
+    // Mensaje genérico para usuarios
+    $userMessage = "Se ha producido un error del sistema. Por favor, inténtelo de nuevo.";
+    
+    if (defined('DEBUG') && DEBUG == true) {
+        $welcomePage = new CaptivePortalWelcomePage();
+        echo $welcomePage->render($errMessage . " - " . utf8_encode($db->error));
+    } else {
+        $welcomePage = new CaptivePortalWelcomePage();
+        echo $welcomePage->render($userMessage);
+    }
+    
+    if ($db && $db->ping()) {
+        $db->close();
+    }
+    die();
+}
+
+// ================================
+// PUNTO DE ENTRADA PRINCIPAL
+// ================================
+
+try {
+    // Inicializar y ejecutar el router
+    $router = new CaptivePortalRouter();
+    $router->handleRequest();
+} catch (Exception $e) {
+    // Log del error
+    error_log("Captive Portal Error: " . $e->getMessage());
+    
+    // Mostrar página de error amigable
+    $welcomePage = new CaptivePortalWelcomePage();
+    echo $welcomePage->render("Error del sistema. Por favor, inténtelo de nuevo.");
 }
 ?>

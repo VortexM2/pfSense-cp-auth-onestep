@@ -1,0 +1,177 @@
+/**
+ * Captive Portal Login Styles
+ * Estilos específicos para el formulario de login
+ */
+
+/* Contenedor del formulario de login */
+.login-form-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 25px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.login-form-title {
+    color: var(--text-color);
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+/* Botón específico para login */
+.btn-login {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    border: none;
+    box-shadow: 0 4px 15px rgba(251, 14, 14, 0.3);
+    transform: translateY(0);
+    transition: all 0.3s ease;
+}
+
+.btn-login:hover {
+    background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+    box-shadow: 0 6px 20px rgba(251, 14, 14, 0.4);
+    transform: translateY(-2px);
+}
+
+.btn-login:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 10px rgba(251, 14, 14, 0.3);
+}
+
+/* Sección de cambio a registro */
+.login-switch-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 15px;
+    margin: 20px 0;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.login-switch-container p {
+    color: var(--text-color);
+    margin-bottom: 10px;
+    font-size: 14px;
+}
+
+.btn-link-register {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 8px 16px;
+    border: 2px solid var(--primary-color);
+    border-radius: 4px;
+    transition: all 0.3s ease;
+    display: inline-block;
+}
+
+.btn-link-register:hover {
+    background-color: var(--primary-color);
+    color: var(--text-color);
+    text-decoration: none;
+    transform: scale(1.05);
+}
+
+/* Campos de entrada específicos para login */
+.login-form-container .form-control {
+    background: rgba(139, 182, 200, 0.9);
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.login-form-container .form-control:focus {
+    border-color: var(--primary-color);
+    background: rgba(139, 182, 200, 1);
+    box-shadow: 0 0 0 3px rgba(251, 14, 14, 0.1);
+}
+
+.login-form-container .form-control:valid {
+    border-color: #28a745;
+}
+
+/* Animaciones para el formulario de login */
+@keyframes loginFormSlideIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.login-form-container {
+    animation: loginFormSlideIn 0.6s ease-out;
+}
+
+/* Estados de validación */
+.login-form-container .control-group.error .form-control {
+    border-color: #dc3545;
+    background: rgba(220, 53, 69, 0.1);
+}
+
+.login-form-container .control-group.success .form-control {
+    border-color: #28a745;
+    background: rgba(40, 167, 69, 0.1);
+}
+
+/* Indicador de carga */
+.login-loading {
+    position: relative;
+}
+
+.login-loading::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    border: 2px solid transparent;
+    border-top: 2px solid var(--text-color);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Responsive específico para login */
+@media (max-width: 768px) {
+    .login-form-container {
+        padding: 20px;
+        margin: 10px 0;
+    }
+    
+    .login-form-title {
+        font-size: 20px;
+    }
+    
+    .login-switch-container {
+        padding: 12px;
+        margin: 15px 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .login-form-container {
+        padding: 15px;
+    }
+    
+    .btn-login {
+        width: 100%;
+        margin-top: 10px;
+    }
+    
+    .btn-link-register {
+        display: block;
+        margin: 10px auto;
+        width: fit-content;
+    }
+}

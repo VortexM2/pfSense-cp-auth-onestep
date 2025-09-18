@@ -1,0 +1,223 @@
+/**
+ * Captive Portal Register Styles
+ * Estilos específicos para el formulario de registro
+ */
+
+/* Contenedor del formulario de registro */
+.register-form-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 25px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.register-form-title {
+    color: var(--text-color);
+    text-align: center;
+    margin-bottom: 20px;
+    font-size: 22px;
+    font-weight: 600;
+}
+
+/* Botón específico para registro */
+.btn-register {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    border: none;
+    box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+    transform: translateY(0);
+    transition: all 0.3s ease;
+}
+
+.btn-register:hover {
+    background: linear-gradient(135deg, #20c997, #28a745);
+    box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+    transform: translateY(-2px);
+}
+
+.btn-register:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 10px rgba(40, 167, 69, 0.3);
+}
+
+/* Sección de cambio a login */
+.register-switch-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 15px;
+    margin: 20px 0;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.register-switch-container p {
+    color: var(--text-color);
+    margin-bottom: 10px;
+    font-size: 14px;
+}
+
+.btn-link-login {
+    color: #28a745;
+    text-decoration: none;
+    font-weight: 600;
+    padding: 8px 16px;
+    border: 2px solid #28a745;
+    border-radius: 4px;
+    transition: all 0.3s ease;
+    display: inline-block;
+}
+
+.btn-link-login:hover {
+    background-color: #28a745;
+    color: var(--text-color);
+    text-decoration: none;
+    transform: scale(1.05);
+}
+
+/* Campos de entrada específicos para registro */
+.register-form-container .form-control {
+    background: rgba(139, 182, 200, 0.9);
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    margin-bottom: 12px;
+}
+
+.register-form-container .form-control:focus {
+    border-color: #28a745;
+    background: rgba(139, 182, 200, 1);
+    box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.1);
+}
+
+.register-form-container .form-control:valid {
+    border-color: #28a745;
+}
+
+/* Estilos para checkboxes en el registro */
+.register-form-container .control-group {
+    margin-bottom: 15px;
+}
+
+.register-form-container input[type="checkbox"] + label {
+    color: var(--text-color);
+    font-size: 14px;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.register-form-container input[type="checkbox"] + label:hover {
+    color: #28a745;
+}
+
+/* Términos de uso */
+.register-form-container .curpointer {
+    color: var(--primary-color);
+    text-decoration: underline;
+}
+
+.register-form-container .curpointer:hover {
+    color: var(--secondary-color);
+}
+
+/* Animaciones para el formulario de registro */
+@keyframes registerFormSlideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.register-form-container {
+    animation: registerFormSlideIn 0.6s ease-out;
+}
+
+/* Estados de validación específicos */
+.register-form-container .control-group.error .form-control {
+    border-color: #dc3545;
+    background: rgba(220, 53, 69, 0.1);
+}
+
+.register-form-container .control-group.success .form-control {
+    border-color: #28a745;
+    background: rgba(40, 167, 69, 0.1);
+}
+
+/* Indicador de progreso del formulario */
+.register-progress {
+    background: rgba(255, 255, 255, 0.2);
+    height: 4px;
+    border-radius: 2px;
+    margin-bottom: 20px;
+    overflow: hidden;
+}
+
+.register-progress-bar {
+    background: linear-gradient(90deg, #28a745, #20c997);
+    height: 100%;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+/* Scrollbar personalizado para el formulario */
+.register-form-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+.register-form-container::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+
+.register-form-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.3);
+    border-radius: 3px;
+}
+
+.register-form-container::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.5);
+}
+
+/* Responsive específico para registro */
+@media (max-width: 768px) {
+    .register-form-container {
+        padding: 20px;
+        margin: 10px 0;
+        max-height: 500px;
+    }
+    
+    .register-form-title {
+        font-size: 18px;
+    }
+    
+    .register-switch-container {
+        padding: 12px;
+        margin: 15px 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .register-form-container {
+        padding: 15px;
+        max-height: 450px;
+    }
+    
+    .btn-register {
+        width: 100%;
+        margin-top: 10px;
+    }
+    
+    .btn-link-login {
+        display: block;
+        margin: 10px auto;
+        width: fit-content;
+    }
+    
+    .register-form-container .form-control {
+        margin-bottom: 10px;
+    }
+}

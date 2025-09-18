@@ -1,0 +1,336 @@
+/**
+ * Captive Portal Welcome Styles
+ * Estilos específicos para la página de bienvenida
+ */
+
+/* Contenedor principal de opciones */
+.welcome-options-container {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 30px;
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.options-title {
+    color: var(--text-color);
+    text-align: center;
+    margin-bottom: 25px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+/* Tarjetas de opciones */
+.option-card {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.option-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.login-option {
+    border-left: 4px solid var(--primary-color);
+}
+
+.register-option {
+    border-left: 4px solid #28a745;
+}
+
+.option-icon {
+    text-align: center;
+    font-size: 48px;
+    margin-bottom: 15px;
+    opacity: 0.8;
+}
+
+.login-option .option-icon {
+    color: var(--primary-color);
+}
+
+.register-option .option-icon {
+    color: #28a745;
+}
+
+.option-content h4 {
+    color: var(--text-color);
+    margin-bottom: 10px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.option-content p {
+    color: var(--text-color);
+    margin-bottom: 15px;
+    font-size: 14px;
+    opacity: 0.9;
+    line-height: 1.4;
+}
+
+/* Botones primarios en la página de bienvenida */
+.btn-login-primary,
+.btn-register-primary {
+    display: block;
+    width: 100%;
+    padding: 12px 20px;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    text-align: center;
+}
+
+.btn-login-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: var(--text-color);
+    box-shadow: 0 4px 15px rgba(251, 14, 14, 0.3);
+}
+
+.btn-login-primary:hover {
+    background: linear-gradient(135deg, var(--secondary-color), var(--primary-color));
+    box-shadow: 0 6px 20px rgba(251, 14, 14, 0.4);
+    transform: translateY(-2px);
+    color: var(--text-color);
+    text-decoration: none;
+}
+
+.btn-register-primary {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: var(--text-color);
+    box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+}
+
+.btn-register-primary:hover {
+    background: linear-gradient(135deg, #20c997, #28a745);
+    box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+    transform: translateY(-2px);
+    color: var(--text-color);
+    text-decoration: none;
+}
+
+/* Separador entre opciones */
+.options-separator {
+    text-align: center;
+    margin: 25px 0;
+    position: relative;
+}
+
+.options-separator::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+}
+
+.options-separator span {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-color);
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    position: relative;
+    z-index: 1;
+}
+
+/* Información adicional */
+.additional-info {
+    text-align: center;
+    margin-top: 20px;
+    padding: 15px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    border-left: 3px solid #17a2b8;
+}
+
+.additional-info small {
+    color: var(--text-color);
+    font-size: 12px;
+    opacity: 0.8;
+    line-height: 1.4;
+}
+
+.additional-info i {
+    margin-right: 8px;
+    color: #17a2b8;
+}
+
+/* Información de bienvenida */
+.welcome-info {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 20px;
+    margin: 20px 0;
+    border-left: 4px solid #17a2b8;
+}
+
+.welcome-info h4 {
+    color: var(--text-color);
+    margin-bottom: 15px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.connection-steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.connection-steps li {
+    color: var(--text-color);
+    padding: 8px 0;
+    font-size: 14px;
+    line-height: 1.4;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    position: relative;
+    padding-left: 25px;
+}
+
+.connection-steps li:last-child {
+    border-bottom: none;
+}
+
+.connection-steps li::before {
+    content: counter(step-counter);
+    counter-increment: step-counter;
+    position: absolute;
+    left: 0;
+    top: 8px;
+    background: #17a2b8;
+    color: white;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 18px;
+}
+
+.connection-steps {
+    counter-reset: step-counter;
+}
+
+.connection-steps strong {
+    color: #ffc107;
+    font-weight: 600;
+}
+
+/* Selector de idioma */
+.language-selector {
+    margin-top: 20px;
+    text-align: center;
+}
+
+.language-link {
+    color: var(--text-color);
+    text-decoration: none;
+    padding: 4px 8px;
+    margin: 0 4px;
+    border-radius: 3px;
+    transition: all 0.3s ease;
+    opacity: 0.8;
+}
+
+.language-link:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: var(--text-color);
+    text-decoration: none;
+    opacity: 1;
+}
+
+/* Animaciones */
+@keyframes welcomeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.welcome-options-container {
+    animation: welcomeSlideIn 0.8s ease-out;
+}
+
+.option-card {
+    animation: welcomeSlideIn 0.6s ease-out;
+}
+
+.login-option {
+    animation-delay: 0.1s;
+}
+
+.register-option {
+    animation-delay: 0.2s;
+}
+
+/* Responsive para página de bienvenida */
+@media (max-width: 768px) {
+    .welcome-options-container {
+        padding: 20px;
+        margin: 10px 0;
+    }
+    
+    .options-title {
+        font-size: 20px;
+    }
+    
+    .option-card {
+        padding: 15px;
+        margin-bottom: 15px;
+    }
+    
+    .option-icon {
+        font-size: 36px;
+        margin-bottom: 10px;
+    }
+    
+    .welcome-info {
+        padding: 15px;
+    }
+}
+
+@media (max-width: 480px) {
+    .welcome-options-container {
+        padding: 15px;
+    }
+    
+    .option-content h4 {
+        font-size: 16px;
+    }
+    
+    .option-content p {
+        font-size: 13px;
+    }
+    
+    .btn-login-primary,
+    .btn-register-primary {
+        font-size: 14px;
+        padding: 10px 16px;
+    }
+    
+    .connection-steps li {
+        font-size: 13px;
+        padding-left: 22px;
+    }
+}
